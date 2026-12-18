@@ -1,0 +1,4 @@
+id,username,email,password,role,active
+1,admin,admin@petspa.vn,Admin123,ADMIN,true
+2,staff,staff@petspa.vn,Staff123,USER,true
+3,locked,locked@petspa.vn,Locked123,USER,false

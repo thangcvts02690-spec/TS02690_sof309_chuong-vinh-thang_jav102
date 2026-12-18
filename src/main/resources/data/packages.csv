@@ -1,0 +1,6 @@
+id,code,name,basePrice,dailySlots,petType
+1,PK-001,Tắm Sấy Thơm Mát,250000,15,Chó Nhỏ
+2,PK-002,Cắt Tỉa Tạo Kiểu Pro,450000,10,Chó & Mèo
+3,PK-003,Spa Thư Giãn Bùn Khoáng,600000,8,Mèo Anh
+4,PK-004,Vệ Sinh Tai & Móng Cơ Bản,150000,25,Tất cả
+5,PK-005,Gói VIP Toàn Diện 90 Phút,850000,0,Chó Lớn

@@ -1,0 +1,85 @@
+name: Pet Spa Mini - Automated Testing CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Chọn bộ test chạy (all hoặc smoke)'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - smoke
+
+jobs:
+  automated-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Run TestNG Smoke Group (must pass)
+        run: mvn -B test -Ptestng -Dgroups=smoke
+
+      - name: Run JUnit 5 Service Tests
+        if: ${{ github.event.inputs.suite != 'smoke' }}
+        continue-on-error: true # Ghi nhận Bug #1 trong SpaBillService so với BUSINESS_RULES.md mà vẫn chạy tiếp các bộ test khác
+        run: mvn -B test -Pjunit
+
+      - name: Run TestNG Full Servlet Suite
+        if: ${{ github.event.inputs.suite != 'smoke' }}
+        continue-on-error: true # Ghi nhận Bug #2 trong PackageServlet.doPost so với BUSINESS_RULES.md
+        run: mvn -B test -Ptestng
+
+      - name: Start AppServer in background for Selenium
+        if: ${{ github.event.inputs.suite != 'smoke' }}
+        run: |
+          mvn -B test-compile exec:java > appserver.log 2>&1 &
+          echo $! > appserver.pid
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/login >/dev/null; then
+              echo "AppServer started successfully on port 8080"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "AppServer failed to start"
+          cat appserver.log
+          exit 1
+
+      - name: Run Selenium E2E Tests (Headless Chrome)
+        if: ${{ github.event.inputs.suite != 'smoke' }}
+        continue-on-error: true # Ghi nhận Bug #3 trong packages.jsp so với BUSINESS_RULES.md
+        run: mvn -B test -Pselenium -Dheadless=true -DbaseUrl=http://localhost:8080
+
+      - name: Stop AppServer
+        if: always() && github.event.inputs.suite != 'smoke'
+        run: |
+          if [ -f appserver.pid ]; then
+            kill $(cat appserver.pid) || true
+          fi
+
+      - name: Upload Test Reports & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pet-spa-test-reports
+          path: |
+            target/surefire-reports/
+            reports/
+            screenshots/
+            appserver.log
+          if-no-files-found: ignore
